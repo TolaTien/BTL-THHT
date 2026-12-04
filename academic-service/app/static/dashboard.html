@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chủ đề 06 – Live Demo: Sync REST vs Async RabbitMQ</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --border: #dfe5ef;
+      --text: #14213d;
+      --muted: #5c6b84;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --async: #7c3aed;
+      --async-hover: #6d28d9;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+      --err: #b91c1c;
+      --err-bg: #fee2e2;
+      --mono: "Cascadia Code", "Consolas", monospace;
+      --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    header {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 3px solid var(--primary);
+    }
+    header h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    header p { margin: 2px 0 0; font-size: 12px; color: #94a3b8; }
+    .nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav-links a {
+      color: #e2e8f0;
+      text-decoration: none;
+      font-size: 12px;
+      padding: 6px 10px;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      background: #1e293b;
+    }
+    .nav-links a:hover { background: #334155; }
+    main { max-width: 1440px; margin: 0 auto; padding: 18px 24px 40px; }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(520px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .card-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 0 0 12px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .stat-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .stat-value { font-size: 20px; font-weight: 700; margin: 6px 0 4px; display: flex; align-items: center; gap: 8px; }
+    .stat-sub { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+    .b-ok { background: var(--ok-bg); color: var(--ok); }
+    .b-warn { background: var(--warn-bg); color: var(--warn); }
+    .b-err { background: var(--err-bg); color: var(--err); }
+    .b-sync { background: #dbeafe; color: #1d4ed8; }
+    .b-async { background: #ede9fe; color: #6d28d9; }
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: var(--sans);
+      background: #fff;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    button {
+      cursor: pointer;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: background 0.15s;
+    }
+    .btn-sync { background: var(--primary); color: #fff; }
+    .btn-sync:hover { background: var(--primary-hover); }
+    .btn-async { background: var(--async); color: #fff; }
+    .btn-async:hover { background: var(--async-hover); }
+    .btn-outline { background: #fff; color: var(--text); border-color: var(--border); }
+    .btn-outline:hover { background: #f1f5f9; }
+    .btn-danger { background: #fff; color: var(--err); border-color: #fecaca; }
+    .btn-danger:hover { background: var(--err-bg); }
+    pre {
+      margin: 0;
+      padding: 12px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      overflow-x: auto;
+      max-height: 290px;
+    }
+    .table-wrap { overflow-x: auto; max-height: 360px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td {
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th { background: #f8fafc; color: var(--muted); position: sticky; top: 0; font-weight: 700; }
+    td.mono { font-family: var(--mono); font-size: 11.5px; }
+    .bm-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .bm-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #f8fafc;
+    }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Chủ đề 06 – So sánh Tích hợp Đồng bộ (REST) &amp; Bất đồng bộ (RabbitMQ)</h1>
+      <p>Live Demo &amp; Observability Console | Academic Service (8000) &harr; Finance API (8001) &amp; Consumer &harr; RabbitMQ (15672)</p>
+    </div>
+    <div class="nav-links">
+      <a href="/docs" target="_blank">Academic Swagger (:8000)</a>
+      <a href="http://localhost:8001/docs" target="_blank">Finance Swagger (:8001)</a>
+      <a href="http://localhost:15672" target="_blank">RabbitMQ UI (:15672)</a>
+      <button class="btn-outline" onclick="refreshAll()">Làm mới ngay</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Live Status Cards -->
+    <section class="grid-4">
+      <div class="card">
+        <div class="stat-label">Academic Service (M1)</div>
+        <div class="stat-value"><span id="st-academic" class="badge b-ok">UP</span></div>
+        <div class="stat-sub" id="st-academic-sub">outgoing_events: 0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Finance REST API (M2)</div>
+        <div class="stat-value"><span id="st-finance" class="badge b-warn">CHECKING</span></div>
+        <div class="stat-sub" id="st-finance-sub">tuition_bills: -</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">RabbitMQ Main Queue (M3)</div>
+        <div class="stat-value"><span id="st-rmq" class="badge b-warn">CHECKING</span></div>
+        <div class="stat-sub" id="st-rmq-sub">Ready: - | Unacked: - | Consumers: -</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Dead Letter Queue (DLQ)</div>
+        <div class="stat-value"><span id="st-dlq" class="badge b-ok">0</span></div>
+        <div class="stat-sub" id="st-dlq-sub">tuition.dlq (Durable: true)</div>
+      </div>
+    </section>
+
+    <!-- Controls + Response Inspector -->
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Gửi yêu cầu tạo khoản học phí &amp; Kịch bản Demo</span>
+          <button class="btn-danger" onclick="resetDemo()">Reset dữ liệu Demo</button>
+        </div>
+
+        <div class="form-row">
+          <div>
+            <label>Sinh viên</label>
+            <select id="inp-student" onchange="onStudentChange()">
+              <option value="SV001">SV001 – Nguyen Van An (5,000,000)</option>
+              <option value="SV002">SV002 – Tran Thi Binh (6,000,000)</option>
+              <option value="SV003">SV003 – Le Van Cuong (4,000,000)</option>
+              <option value="SV004">SV004 – Pham Minh Duc (7,500,000)</option>
+              <option value="SV005">SV005 – Hoang Thu Ha (3,000,000)</option>
+            </select>
+          </div>
+          <div>
+            <label>Học kỳ</label>
+            <input id="inp-semester" value="2026-1" />
+          </div>
+          <div>
+            <label>Số tiền (VND)</label>
+            <input id="inp-amount" type="number" value="5000000" />
+          </div>
+          <div>
+            <label>event_id (để trống = tự sinh)</label>
+            <input id="inp-event-id" placeholder="VD: EVT-001" />
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn-sync" onclick="sendRequest('sync')">Gửi REST Đồng bộ (TC01/02)</button>
+          <button class="btn-async" onclick="sendRequest('async')">Gửi RabbitMQ Bất đồng bộ (TC03/04)</button>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn-outline" onclick="testDuplicate()">TC06: Gửi trùng event_id gần nhất</button>
+          <button class="btn-outline" onclick="testInvalid()">TC07: Gửi dữ liệu sai (amount=-500 &rarr; DLQ)</button>
+          <button class="btn-outline" onclick="testCrashBeforeAck()">TC08: Crash trước ACK (Redelivery)</button>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn-outline" onclick="runBenchmark(20)">Chạy Benchmark (20 Sync + 20 Async)</button>
+        </div>
+
+        <div class="hint">
+          Mẹo demo tắt/bật service trên terminal:<br/>
+          • TC02 (tắt Finance API): <code>docker compose stop finance-api</code> / <code>start finance-api</code><br/>
+          • TC04–05 (tắt/bật Consumer): <code>docker compose stop finance-consumer</code> / <code>start finance-consumer</code>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Phản hồi mới nhất (JSON &amp; Timestamps)</span>
+          <span id="last-event-tag" class="badge b-sync">Chưa gửi</span>
+        </div>
+        <pre id="response-box">Hãy bấm một nút bên trái để bắt đầu gửi yêu cầu...</pre>
+        <div id="benchmark-panel"></div>
+      </div>
+    </section>
+
+    <!-- Live Tables Comparison -->
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>academic_db.outgoing_events (Bên gửi – Academic)</span>
+          <span class="stat-sub" id="cnt-academic">0 dòng</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>event_id</th>
+                <th>Mode</th>
+                <th>Trạng thái</th>
+                <th>HTTP</th>
+                <th>Duration (ms)</th>
+                <th>sent_at</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-academic"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>finance_db.tuition_bills &amp; processed_events (Bên nhận – Finance)</span>
+          <span class="stat-sub" id="cnt-finance">0 hóa đơn</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>bill_id</th>
+                <th>event_id</th>
+                <th>Nguồn</th>
+                <th>SV / Kỳ</th>
+                <th>Số tiền</th>
+                <th>Proc (ms)</th>
+                <th>Dup hits</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-finance"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">
+        <span>finance_db.dead_letter_logs (Message lỗi bị từ chối &amp; đẩy sang DLQ – TC07)</span>
+        <span class="stat-sub" id="cnt-dlq">0 bản ghi</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>event_id</th>
+              <th>Lý do từ chối</th>
+              <th>received_at</th>
+              <th>Raw Payload</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-dlq"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let lastEventId = null;
+    const defaultAmounts = { SV001: 5000000, SV002: 6000000, SV003: 4000000, SV004: 7500000, SV005: 3000000 };
+
+    function onStudentChange() {
+      const sid = document.getElementById("inp-student").value;
+      document.getElementById("inp-amount").value = defaultAmounts[sid] || 5000000;
+    }
+
+    function showResponse(title, status, data) {
+      const tag = document.getElementById("last-event-tag");
+      tag.textContent = `${title} (HTTP ${status})`;
+      tag.className = "badge " + (status >= 200 && status < 300 ? "b-ok" : "b-err");
+      document.getElementById("response-box").textContent = JSON.stringify(data, null, 2);
+      if (data && data.event_id) lastEventId = data.event_id;
+    }
+
+    async function sendRequest(mode, overrides = {}) {
+      const payload = {
+        student_id: document.getElementById("inp-student").value,
+        semester: document.getElementById("inp-semester").value,
+        amount: Number(document.getElementById("inp-amount").value),
+        currency: "VND",
+        event_id: document.getElementById("inp-event-id").value.trim() || null,
+        ...overrides,
+      };
+      const resp = await fetch(`/api/academic/tuition-requests/${mode}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await resp.json();
+      showResponse(mode.toUpperCase(), resp.status, data);
+      setTimeout(refreshAll, 350);
+    }
+
+    async function testDuplicate() {
+      const eid = lastEventId || document.getElementById("inp-event-id").value.trim() || "EVT-DUP-DEMO";
+      await sendRequest("async", { event_id: eid });
+    }
+
+    async function testInvalid() {
+      await sendRequest("async", {
+        student_id: "",
+        amount: -500,
+        skip_academic_validation: true,
+        event_id: "EVT-INVALID-" + Math.floor(Math.random() * 900 + 100),
+      });
+    }
+
+    async function testCrashBeforeAck() {
+      await sendRequest("async", {
+        simulate_crash_before_ack: true,
+        event_id: "EVT-TC08-" + Math.floor(Math.random() * 900 + 100),
+      });
+      setTimeout(refreshAll, 2000);
+    }
+
+    async function runBenchmark(count) {
+      document.getElementById("response-box").textContent = `Đang chạy benchmark ${count} REST + ${count} RabbitMQ...`;
+      const resp = await fetch("/api/academic/benchmark", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          count,
+          student_id: document.getElementById("inp-student").value,
+          semester: document.getElementById("inp-semester").value,
+          amount: Number(document.getElementById("inp-amount").value),
+        }),
+      });
+      const data = await resp.json();
+      showResponse("BENCHMARK", resp.status, data);
+      renderBenchmark(data);
+      refreshAll();
+    }
+
+    function renderBenchmark(d) {
+      const el = document.getElementById("benchmark-panel");
+      if (!d || !d.rest || !d.rabbitmq) { el.innerHTML = ""; return; }
+      el.innerHTML = `
+        <div class="bm-grid">
+          <div class="bm-box">
+            <strong>REST Sync (${d.rest.success}/${d.requests_per_mode} OK)</strong><br/>
+            Avg: <b>${d.rest.response_time.avg_ms ?? "-"} ms</b> | P95: ${d.rest.response_time.p95_ms ?? "-"} ms<br/>
+            Tổng batch: ${d.rest.total_batch_ms} ms
+          </div>
+          <div class="bm-box">
+            <strong>RabbitMQ Publish Confirm (${d.rabbitmq.published}/${d.requests_per_mode})</strong><br/>
+            Avg: <b>${d.rabbitmq.publish_confirm_time.avg_ms ?? "-"} ms</b> | P95: ${d.rabbitmq.publish_confirm_time.p95_ms ?? "-"} ms<br/>
+            Consumer đã xử lý: ${d.rabbitmq.processed_by_consumer}/${d.rabbitmq.published} (E2E avg: ${d.rabbitmq.end_to_end_time.avg_ms ?? "-"} ms)
+          </div>
+        </div>`;
+    }
+
+    async function resetDemo() {
+      await fetch("/api/academic/outgoing-events", { method: "DELETE" });
+      try { await fetch("http://localhost:8001/api/finance/reset", { method: "DELETE" }); } catch (_) {}
+      lastEventId = null;
+      document.getElementById("benchmark-panel").innerHTML = "";
+      showResponse("RESET", 200, { message: "Đã xóa dữ liệu demo trên Academic & Finance." });
+      refreshAll();
+    }
+
+    function statusBadge(s) {
+      if (["SUCCESS", "PUBLISHED", "CREATED"].includes(s)) return `<span class="badge b-ok">${s}</span>`;
+      if (["DUPLICATE", "PENDING"].includes(s)) return `<span class="badge b-warn">${s}</span>`;
+      return `<span class="badge b-err">${s}</span>`;
+    }
+
+    async function refreshAll() {
+      try {
+        const [stRes, acRes] = await Promise.all([
+          fetch("/api/academic/system-status"),
+          fetch("/api/academic/outgoing-events?limit=30"),
+        ]);
+        const st = await stRes.json();
+        const ac = await acRes.json();
+
+        // Academic status
+        document.getElementById("st-academic-sub").textContent = `outgoing_events: ${st.academic.outgoing_events_count}`;
+
+        // Finance status
+        const fBadge = document.getElementById("st-finance");
+        if (st.finance_api.online) {
+          fBadge.textContent = "UP";
+          fBadge.className = "badge b-ok";
+          document.getElementById("st-finance-sub").textContent = `tuition_bills: ${st.finance_api.bills_total ?? st.finance_api.bills.length}`;
+        } else {
+          fBadge.textContent = "DOWN";
+          fBadge.className = "badge b-err";
+          document.getElementById("st-finance-sub").textContent = "Finance API đang ngừng (TC02)";
+        }
+
+        // RabbitMQ status
+        const rBadge = document.getElementById("st-rmq");
+        if (st.rabbitmq.online && st.rabbitmq.main_queue) {
+          const q = st.rabbitmq.main_queue;
+          rBadge.textContent = q.consumers > 0 ? "UP (CONSUMING)" : "UP (NO CONSUMER)";
+          rBadge.className = q.consumers > 0 ? "badge b-ok" : "badge b-warn";
+          document.getElementById("st-rmq-sub").textContent =
+            `Ready: ${q.messages_ready} | Unacked: ${q.messages_unacknowledged} | Consumers: ${q.consumers} | Durable: ${q.durable}`;
+        } else {
+          rBadge.textContent = "DOWN";
+          rBadge.className = "badge b-err";
+          document.getElementById("st-rmq-sub").textContent = "Không kết nối được RabbitMQ Management API";
+        }
+
+        // DLQ status
+        const dlqCnt = st.rabbitmq.dlq ? st.rabbitmq.dlq.messages_ready : 0;
+        const dBadge = document.getElementById("st-dlq");
+        dBadge.textContent = dlqCnt;
+        dBadge.className = dlqCnt > 0 ? "badge b-warn" : "badge b-ok";
+
+        // Academic table
+        document.getElementById("cnt-academic").textContent = `${ac.total} dòng gần nhất`;
+        document.getElementById("tbl-academic").innerHTML = ac.items.map(r => `
+          <tr>
+            <td class="mono">${r.event_id}</td>
+            <td><span class="badge ${r.integration_mode === 'REST' ? 'b-sync' : 'b-async'}">${r.integration_mode}</span></td>
+            <td>${statusBadge(r.send_status)}</td>
+            <td class="mono">${r.http_status ?? "-"}</td>
+            <td class="mono">${r.duration_ms != null ? r.duration_ms.toFixed(2) : "-"}</td>
+            <td class="mono">${r.sent_at ? r.sent_at.slice(11, 23) : "-"}</td>
+          </tr>`).join("");
+
+        // Finance table
+        const dupMap = {};
+        (st.finance_api.processed_events || []).forEach(p => { dupMap[p.event_id] = p.duplicate_hits; });
+        const bills = st.finance_api.bills || [];
+        document.getElementById("cnt-finance").textContent = `${st.finance_api.bills_total ?? bills.length} hóa đơn`;
+        document.getElementById("tbl-finance").innerHTML = bills.map(b => `
+          <tr>
+            <td class="mono">#${b.bill_id}</td>
+            <td class="mono">${b.event_id}</td>
+            <td><span class="badge ${b.source_mode === 'REST' ? 'b-sync' : 'b-async'}">${b.source_mode}</span></td>
+            <td class="mono">${b.student_id} / ${b.semester}</td>
+            <td class="mono">${Number(b.amount).toLocaleString("vi-VN")} ${b.currency}</td>
+            <td class="mono">${b.processing_ms != null ? b.processing_ms.toFixed(2) : "-"}</td>
+            <td class="mono">${dupMap[b.event_id] ?? 0}</td>
+          </tr>`).join("");
+
+        // DLQ logs table
+        const dlqs = st.finance_api.dlq_logs || [];
+        document.getElementById("cnt-dlq").textContent = `${dlqs.length} bản ghi`;
+        document.getElementById("tbl-dlq").innerHTML = dlqs.map(d => `
+          <tr>
+            <td class="mono">${d.id}</td>
+            <td class="mono">${d.event_id ?? "(none)"}</td>
+            <td>${d.reason}</td>
+            <td class="mono">${d.received_at}</td>
+            <td class="mono">${d.raw_payload.slice(0, 90)}</td>
+          </tr>`).join("");
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    refreshAll();
+    setInterval(refreshAll, 3000);
+  </script>
+</body>
+</html>

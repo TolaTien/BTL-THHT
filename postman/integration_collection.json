@@ -1,0 +1,182 @@
+{
+  "info": {
+    "_postman_id": "c6f00606-0006-4006-a006-000000000006",
+    "name": "Chủ đề 06 - Sync REST vs Async RabbitMQ",
+    "description": "Bộ request kiểm thử đầy đủ TC01–TC08 cho bài tập lớn Nhập môn Tích hợp Hệ thống (Academic Service + Finance Service + RabbitMQ).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "academic_url", "value": "http://localhost:8000" },
+    { "key": "finance_url", "value": "http://localhost:8001" }
+  ],
+  "item": [
+    {
+      "name": "0. Health & Dữ liệu mẫu",
+      "item": [
+        {
+          "name": "Academic Health",
+          "request": { "method": "GET", "url": "{{academic_url}}/health" }
+        },
+        {
+          "name": "Finance Health",
+          "request": { "method": "GET", "url": "{{finance_url}}/health" }
+        },
+        {
+          "name": "Danh sách sinh viên giả lập (Academic DB)",
+          "request": { "method": "GET", "url": "{{academic_url}}/api/academic/students" }
+        },
+        {
+          "name": "Trạng thái tổng hợp hệ thống & RabbitMQ Queue",
+          "request": { "method": "GET", "url": "{{academic_url}}/api/academic/system-status" }
+        }
+      ]
+    },
+    {
+      "name": "1. Luồng Đồng bộ (REST API)",
+      "item": [
+        {
+          "name": "TC01 - Gửi REST đồng bộ thành công (SV001)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{academic_url}}/api/academic/tuition-requests/sync",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_id\": \"SV001\",\n  \"semester\": \"2026-1\",\n  \"amount\": 5000000,\n  \"currency\": \"VND\",\n  \"event_id\": \"EVT-SYNC-001\"\n}"
+            }
+          }
+        },
+        {
+          "name": "TC02 - Gửi REST khi Finance API tắt (Chạy: docker compose stop finance-api)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{academic_url}}/api/academic/tuition-requests/sync",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_id\": \"SV001\",\n  \"semester\": \"2026-1\",\n  \"amount\": 5000000,\n  \"currency\": \"VND\",\n  \"event_id\": \"EVT-SYNC-DOWN-001\"\n}"
+            }
+          }
+        },
+        {
+          "name": "TC07 (REST) - Gửi dữ liệu sai (amount <= 0)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{academic_url}}/api/academic/tuition-requests/sync",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_id\": \"\",\n  \"semester\": \"2026-1\",\n  \"amount\": -1000,\n  \"currency\": \"VND\",\n  \"event_id\": \"EVT-INVALID-REST-001\",\n  \"skip_academic_validation\": true\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Luồng Bất đồng bộ (RabbitMQ)",
+      "item": [
+        {
+          "name": "TC03 - Gửi Async qua RabbitMQ (Consumer đang chạy)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{academic_url}}/api/academic/tuition-requests/async",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_id\": \"SV002\",\n  \"semester\": \"2026-1\",\n  \"amount\": 6000000,\n  \"currency\": \"VND\",\n  \"event_id\": \"EVT-ASYNC-001\"\n}"
+            }
+          }
+        },
+        {
+          "name": "TC04 - Gửi Async khi Finance Consumer tắt (Chạy: docker compose stop finance-consumer)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{academic_url}}/api/academic/tuition-requests/async",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_id\": \"SV003\",\n  \"semester\": \"2026-1\",\n  \"amount\": 4000000,\n  \"currency\": \"VND\",\n  \"event_id\": \"EVT-ASYNC-QUEUED-001\"\n}"
+            }
+          }
+        },
+        {
+          "name": "TC06 - Gửi lại cùng event_id (Chứng minh Idempotency)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{academic_url}}/api/academic/tuition-requests/async",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_id\": \"SV002\",\n  \"semester\": \"2026-1\",\n  \"amount\": 6000000,\n  \"currency\": \"VND\",\n  \"event_id\": \"EVT-ASYNC-001\"\n}"
+            }
+          }
+        },
+        {
+          "name": "TC07 (Async) - Gửi dữ liệu sai để đẩy sang Dead Letter Queue (DLQ)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{academic_url}}/api/academic/tuition-requests/async",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_id\": \"\",\n  \"semester\": \"2026-1\",\n  \"amount\": -500,\n  \"currency\": \"VND\",\n  \"event_id\": \"EVT-INVALID-MQ-001\",\n  \"skip_academic_validation\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "TC08 - Giả lập Crash trước ACK (Redelivery + Idempotency)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{academic_url}}/api/academic/tuition-requests/async",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_id\": \"SV004\",\n  \"semester\": \"2026-1\",\n  \"amount\": 7500000,\n  \"currency\": \"VND\",\n  \"event_id\": \"EVT-TC08-001\",\n  \"simulate_crash_before_ack\": true\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Kiểm tra Database & Benchmark",
+      "item": [
+        {
+          "name": "Xem academic_db.outgoing_events",
+          "request": { "method": "GET", "url": "{{academic_url}}/api/academic/outgoing-events?limit=50" }
+        },
+        {
+          "name": "Xem finance_db.tuition_bills",
+          "request": { "method": "GET", "url": "{{finance_url}}/api/finance/tuition-bills?limit=50" }
+        },
+        {
+          "name": "Xem finance_db.processed_events (duplicate_hits)",
+          "request": { "method": "GET", "url": "{{finance_url}}/api/finance/processed-events?limit=50" }
+        },
+        {
+          "name": "Xem finance_db.dead_letter_logs (TC07 DLQ)",
+          "request": { "method": "GET", "url": "{{finance_url}}/api/finance/dead-letters?limit=50" }
+        },
+        {
+          "name": "Benchmark 20 REST vs 20 RabbitMQ",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{academic_url}}/api/academic/benchmark",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"count\": 20,\n  \"student_id\": \"SV001\",\n  \"semester\": \"2026-1\",\n  \"amount\": 5000000\n}"
+            }
+          }
+        },
+        {
+          "name": "Reset Academic outgoing_events",
+          "request": { "method": "DELETE", "url": "{{academic_url}}/api/academic/outgoing-events" }
+        },
+        {
+          "name": "Reset Finance DB",
+          "request": { "method": "DELETE", "url": "{{finance_url}}/api/finance/reset" }
+        }
+      ]
+    }
+  ]
+}

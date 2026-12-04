@@ -1,0 +1,1 @@
+# Finance RabbitMQ consumer package

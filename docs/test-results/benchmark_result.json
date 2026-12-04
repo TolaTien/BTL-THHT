@@ -1,0 +1,45 @@
+{
+  "batch_id": "85B101",
+  "requests_per_mode": 20,
+  "executed_at": "2026-12-04T09:11:03.202+07:00",
+  "rest": {
+    "success": 20,
+    "failed": 0,
+    "total_batch_ms": 572.032,
+    "response_time": {
+      "count": 20,
+      "min_ms": 13.0,
+      "avg_ms": 17.45,
+      "p95_ms": 22.0,
+      "max_ms": 54.0
+    }
+  },
+  "rabbitmq": {
+    "published": 20,
+    "publish_failed": 0,
+    "processed_by_consumer": 20,
+    "total_publish_batch_ms": 338.738,
+    "publish_confirm_time": {
+      "count": 20,
+      "min_ms": 2.0,
+      "avg_ms": 3.25,
+      "p95_ms": 5.0,
+      "max_ms": 7.0
+    },
+    "consumer_processing_time": {
+      "count": 20,
+      "min_ms": 1.0,
+      "avg_ms": 1.2,
+      "p95_ms": 2.0,
+      "max_ms": 2.0
+    },
+    "end_to_end_time": {
+      "count": 20,
+      "min_ms": 1.0,
+      "avg_ms": 1.95,
+      "p95_ms": 3.0,
+      "max_ms": 3.0
+    }
+  },
+  "note": "REST đo thời gian chờ trọn vẹn đến khi Finance tạo xong hóa đơn; RabbitMQ publish_confirm_time chỉ đo thời gian Producer gửi tới Broker, còn end_to_end_time đo đến khi Consumer xử lý xong."
+}
